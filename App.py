@@ -1,5 +1,4 @@
 """Student Stress Manager. Run with: streamlit run app.py"""
-import time
 from datetime import datetime
 
 import pandas as pd
@@ -8,13 +7,72 @@ import streamlit as st
 from ml_model import (FEATURES, TARGET, make_synthetic_data, predict,
                       top_factors, train, validate)
 
-st.set_page_config(page_title="Student Stress Manager", page_icon="🧘")
+st.set_page_config(page_title="Student Stress Manager", page_icon="🧘",
+                   layout="centered")
 
 HELP_TEXT = ("**Need to talk to someone now?** In India, call Tele-MANAS at "
              "**14416** (free, 24x7). In an emergency call **112**. "
              "Outside India, contact your local crisis line.")
 
 
+CSS = """
+<style>
+.block-container {padding-top: 1.5rem; max-width: 900px;}
+.hero {background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #ec4899 100%);
+  border-radius: 20px; padding: 28px 26px; color: #fff; margin-bottom: 18px;
+  box-shadow: 0 8px 24px rgba(99,102,241,.30);}
+.hero h1 {margin: 0; font-size: 2rem; color: #fff; padding: 0;}
+.hero p {margin: 6px 0 0; opacity: .92; font-size: 1.02rem;}
+.hero .chips span {display: inline-block; background: rgba(255,255,255,.20);
+  border-radius: 999px; padding: 3px 12px; margin: 12px 6px 0 0; font-size: .82rem;}
+.card {background: #fff; border: 1px solid #e8eaf3; border-radius: 16px;
+  padding: 16px 18px; margin: 10px 0; box-shadow: 0 2px 8px rgba(30,41,59,.06);
+  color: #1e293b;}
+.result {display: flex; gap: 22px; align-items: center; flex-wrap: wrap;}
+.gauge {width: 140px; height: 140px; border-radius: 50%; flex: none;
+  background: conic-gradient(var(--col) calc(var(--pct) * 1%), #e6e9f2 0);
+  display: flex; align-items: center; justify-content: center;}
+.gauge-in {width: 106px; height: 106px; border-radius: 50%; background: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;}
+.gauge-in b {font-size: 2.2rem; line-height: 1; color: #1e293b;}
+.gauge-in small {color: #64748b;}
+.pill {display: inline-block; color: #fff; border-radius: 999px; padding: 4px 14px;
+  font-weight: 600; font-size: .9rem;}
+.tip {display: flex; gap: 14px; align-items: flex-start;}
+.tip .ico {font-size: 1.7rem; line-height: 1;}
+.tip b {color: #1e293b;} .tip span {color: #475569;}
+.tip small {color: #6366f1;}
+.breathe {position: relative; width: 190px; height: 190px; margin: 14px auto;}
+.breathe .orb {position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a5b4fc, #6366f1);
+  animation: orb 16s ease-in-out infinite; box-shadow: 0 0 40px rgba(99,102,241,.45);}
+.breathe .word {position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; color: #fff; font-weight: 700; font-size: 1.25rem; opacity: 0;
+  animation: show 16s linear infinite;}
+.breathe .w2 {animation-delay: 4s;} .breathe .w3 {animation-delay: 8s;}
+.breathe .w4 {animation-delay: 12s;}
+@keyframes orb {0% {transform: scale(.55);} 25%, 50% {transform: scale(1);}
+  75%, 100% {transform: scale(.55);}}
+@keyframes show {0%, 24% {opacity: 1;} 25%, 100% {opacity: 0;}}
+.stTabs [data-baseweb="tab-list"] {gap: 6px; flex-wrap: wrap;}
+.stTabs [data-baseweb="tab"] {border-radius: 999px; padding: 8px 18px;
+  background: #eef0fb; height: auto;}
+.stTabs [aria-selected="true"] {background: #6366f1; color: #fff !important;}
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {display: none;}
+div[data-testid="stMetric"] {background: #f6f7fe; border-radius: 14px; padding: 12px 16px;
+  border: 1px solid #e8eaf3;}
+.stButton > button, .stFormSubmitButton > button, .stDownloadButton > button
+  {border-radius: 12px; font-weight: 600;}
+.foot {text-align: center; color: #94a3b8; font-size: .8rem; margin-top: 28px;}
+</style>
+"""
+
+ICONS = {"sleep_hours": "😴", "study_hours": "📚", "screen_time": "📱",
+         "exercise_days": "🏃", "deadlines": "📅", "academic_pressure": "🎯",
+         "social_support": "🤝", "money_worry": "💰"}
+MESSAGES = {"Low": "You seem to be coping well. Keep up the habits that work.",
+            "Moderate": "Some stress is building up. Small changes can help now.",
+            "High": "Stress looks high. Be kind to yourself and reach out for support."}
 COLOURS = {"Low": "#2e9e6b", "Moderate": "#e8a33d", "High": "#d9534f",
            "Sleep": "#5b6ee1", "Study": "#e8a33d", "Screen": "#d9534f",
            "Everything else": "#9aa5b1"}
@@ -38,6 +96,17 @@ def donut(title, values):
     }, use_container_width=True)
 
 
+def gauge(score, label):
+    """Round dial showing the score, drawn with plain CSS."""
+    colour = COLOURS[label]
+    st.markdown(
+        f'<div class="card result"><div class="gauge" style="--pct:{score};--col:{colour}">'
+        f'<div class="gauge-in"><b>{score}</b><small>out of 100</small></div></div>'
+        f'<div><span class="pill" style="background:{colour}">{label} stress</span>'
+        f'<p style="margin:10px 0 0;color:#475569">{MESSAGES[label]}</p></div></div>',
+        unsafe_allow_html=True)
+
+
 @st.cache_resource
 def get_demo_model():
     return train(make_synthetic_data())
@@ -46,12 +115,17 @@ def get_demo_model():
 st.session_state.setdefault("history", [])
 bundle = st.session_state.get("custom_model") or get_demo_model()
 
-st.title("🧘 Student Stress Manager")
-st.caption("A self-reflection tool. It does not diagnose any condition.")
+st.markdown(CSS, unsafe_allow_html=True)
+st.markdown(
+    '<div class="hero"><h1>🧘 Student Stress Manager</h1>'
+    '<p>Check in with yourself, spot what is weighing on you and get small, doable tips.</p>'
+    '<div class="chips"><span>Private</span><span>Takes 1 minute</span>'
+    '<span>Not a diagnosis</span></div></div>', unsafe_allow_html=True)
+st.sidebar.markdown("### 💬 Need support?")
 st.sidebar.info(HELP_TEXT)
 
 check, progress, relax, model_tab = st.tabs(
-    ["Check-in", "Progress", "Relax", "Model"])
+    ["📝 Check-in", "📈 Progress", "🌿 Relax", "🤖 Model"])
 
 with check:
     with st.form("checkin"):
@@ -67,12 +141,7 @@ with check:
         st.session_state.history.append(
             {"time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
              "score": score, "level": label, **inputs})
-        left, right = st.columns(2)
-        left.metric("Stress score (0-100)", score)
-        right.metric("Stress level", label)
-        show = {"Low": st.success, "Moderate": st.warning, "High": st.error}
-        show[label](f"Estimated stress level: **{label}**")
-        st.progress(score / 100)
+        gauge(score, label)
 
         left, right = st.columns(2)
         with left:
@@ -91,10 +160,14 @@ with check:
             st.subheader("What may help most")
             for name, drop in factors:
                 question, tip = FEATURES[name][0], FEATURES[name][6]
-                note = f" *(model score about {drop} points lower)*" if drop > 0 else ""
-                st.markdown(f"- **{question}**: {tip}{note}")
+                note = f"<br><small>Model score about {drop} points lower</small>" if drop > 0 else ""
+                st.markdown(
+                    f'<div class="card tip"><div class="ico">{ICONS[name]}</div>'
+                    f'<div><b>{question}</b><br><span>{tip}</span>{note}</div></div>',
+                    unsafe_allow_html=True)
         else:
-            st.write("No single habit stands out. Keep your routine going.")
+            st.markdown('<div class="card">✅ No single habit stands out. '
+                        'Keep your routine going.</div>', unsafe_allow_html=True)
         if label == "High":
             st.info("If this has lasted a while, please speak to a college "
                     "counsellor or a doctor.\n\n" + HELP_TEXT)
@@ -114,7 +187,8 @@ with progress:
         st.download_button("Download my history (CSV)",
                            hist.to_csv(index=False), "stress_history.csv")
     else:
-        st.write("Do a check-in to start your history.")
+        st.markdown('<div class="card">📝 Do a check-in to start your history.</div>',
+                    unsafe_allow_html=True)
     old = st.file_uploader("Load an earlier history file", type="csv", key="old")
     if old:
         try:
@@ -124,21 +198,18 @@ with progress:
             st.error("That file is not a history file from this app.")
 
 with relax:
-    st.subheader("Box breathing (about 1 minute)")
-    st.write("Breathe in, hold, breathe out, hold: 4 seconds each.")
-    if st.button("Start breathing", use_container_width=True):
-        box, bar = st.empty(), st.progress(0.0)
-        steps = ["Breathe in", "Hold", "Breathe out", "Hold"] * 4
-        for i, step in enumerate(steps):
-            for s in range(4, 0, -1):
-                box.header(f"{step}... {s}")
-                time.sleep(1)
-            bar.progress((i + 1) / len(steps))
-        box.success("Done. Notice how your shoulders feel.")
+    st.subheader("Box breathing")
+    st.write("Follow the circle. Each step lasts 4 seconds. Repeat for a minute.")
+    st.markdown(
+        '<div class="breathe"><div class="orb"></div>'
+        '<div class="word w1">Breathe in</div><div class="word w2">Hold</div>'
+        '<div class="word w3">Breathe out</div><div class="word w4">Hold</div></div>',
+        unsafe_allow_html=True)
 
     st.subheader("5-4-3-2-1 grounding")
-    st.write("Name 5 things you see, 4 you can touch, 3 you hear, "
-             "2 you smell and 1 you taste.")
+    st.markdown('<div class="card">👀 <b>5</b> things you see &nbsp; ✋ <b>4</b> you can touch '
+                '&nbsp; 👂 <b>3</b> you hear &nbsp; 👃 <b>2</b> you smell &nbsp; '
+                '👅 <b>1</b> you taste</div>', unsafe_allow_html=True)
 
     st.subheader("Study planner")
     task = st.text_input("Big task", placeholder="Revise physics unit 3")
@@ -169,3 +240,6 @@ with model_tab:
             st.rerun()
         except Exception as e:
             st.error(str(e))
+
+st.markdown('<div class="foot">Student Stress Manager · a self-reflection project, '
+            'not medical advice</div>', unsafe_allow_html=True)
