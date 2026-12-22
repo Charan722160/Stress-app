@@ -113,4 +113,143 @@ def gauge(score, label):
         f'<div class="card result"><div class="gauge" style="--pct:{score};--col:{colour}">'
         f'<div class="gauge-in"><b>{score}</b><small>out of 100</small></div></div>'
         f'<div><span class="pill" style="background:{colour}">{label} stress</span>'
-        f'<p style="margin:10px 0 0;color:#475569">{MESSAGES[label]}</p></div>
+        f'<p style="margin:10px 0 0;color:#475569">{MESSAGES[label]}</p></div></div>',
+        unsafe_allow_html=True)
+
+
+@st.cache_resource
+def get_demo_model():
+    return train(make_synthetic_data())
+
+
+st.session_state.setdefault("history", [])
+bundle = st.session_state.get("custom_model") or get_demo_model()
+
+st.markdown(CSS, unsafe_allow_html=True)
+st.markdown(
+    '<div class="hero"><h1>🧘 Student Stress Manager</h1>'
+    '<p>Check in with yourself, spot what is weighing on you and get small, doable tips.</p>'
+    '<div class="chips"><span>Private</span><span>Takes 1 minute</span>'
+    '<span>Not a diagnosis</span></div></div>', unsafe_allow_html=True)
+st.sidebar.markdown("### 💬 Need support?")
+st.sidebar.info(HELP_TEXT)
+
+check, progress, relax, model_tab = st.tabs(
+    ["📝 Check-in", "📈 Progress", "🌿 Relax", "🤖 Model"])
+
+with check:
+    with st.form("checkin"):
+        inputs = {}
+        columns = st.columns(2)
+        for i, (name, spec) in enumerate(FEATURES.items()):
+            label, lo, hi, default, step = spec[:5]
+            inputs[name] = columns[i % 2].slider(label, lo, hi, default, step)
+        submitted = st.form_submit_button("Check my stress", type="primary",
+                                          use_container_width=True)
+    if submitted:
+        label, probs, score = predict(bundle["model"], inputs)
+        st.session_state.history.append(
+            {"time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+             "score": score, "level": label, **inputs})
+        gauge(score, label)
+
+        left, right = st.columns(2)
+        with left:
+            donut("Model's chance for each level (%)",
+                  {k: round(100 * float(probs[k]), 1) for k in COLOURS if k in probs})
+        with right:
+            day = {"Sleep": inputs["sleep_hours"], "Study": inputs["study_hours"],
+                   "Screen": inputs["screen_time"]}
+            day["Everything else"] = max(0.0, 24 - sum(day.values()))
+            donut("Your day (hours)", day)
+            if sum(day.values()) > 24:
+                st.caption("These hours add up to more than 24. Please check them.")
+
+        factors = top_factors(bundle["model"], inputs)
+        if factors:
+            st.subheader("What may help most")
+            for name, drop in factors:
+                question, tip = FEATURES[name][0], FEATURES[name][6]
+                note = f"<br><small>Model score about {drop} points lower</small>" if drop > 0 else ""
+                st.markdown(
+                    f'<div class="card tip"><div class="ico">{ICONS[name]}</div>'
+                    f'<div><b>{question}</b><br><span>{tip}</span>{note}</div></div>',
+                    unsafe_allow_html=True)
+        else:
+            st.markdown('<div class="card">✅ No single habit stands out. '
+                        'Keep your routine going.</div>', unsafe_allow_html=True)
+        if label == "High":
+            st.info("If this has lasted a while, please speak to a college "
+                    "counsellor or a doctor.\n\n" + HELP_TEXT)
+
+with progress:
+    if st.session_state.history:
+        hist = pd.DataFrame(st.session_state.history)
+        left, middle, right = st.columns(3)
+        left.metric("Check-ins", len(hist))
+        middle.metric("Average score", round(hist["score"].mean()))
+        right.metric("Latest score", int(hist["score"].iloc[-1]))
+        st.line_chart(hist, x="time", y="score")
+        counts = hist["level"].value_counts()
+        donut("Check-ins by stress level",
+              {k: int(counts[k]) for k in ["Low", "Moderate", "High"] if k in counts})
+        st.dataframe(hist, hide_index=True)
+        st.download_button("Download my history (CSV)",
+                           hist.to_csv(index=False), "stress_history.csv")
+    else:
+        st.markdown('<div class="card">📝 Do a check-in to start your history.</div>',
+                    unsafe_allow_html=True)
+    old = st.file_uploader("Load an earlier history file", type="csv", key="old")
+    if old:
+        try:
+            past = pd.read_csv(old)
+            st.line_chart(past, x="time", y="score")
+        except Exception:
+            st.error("That file is not a history file from this app.")
+
+with relax:
+    st.subheader("Box breathing")
+    st.write("Follow the circle. Each step lasts 4 seconds. Repeat for a minute.")
+    st.markdown(
+        '<div class="breathe"><div class="orb"></div>'
+        '<div class="word w1">Breathe in</div><div class="word w2">Hold</div>'
+        '<div class="word w3">Breathe out</div><div class="word w4">Hold</div></div>',
+        unsafe_allow_html=True)
+
+    st.subheader("5-4-3-2-1 grounding")
+    st.markdown('<div class="card">👀 <b>5</b> things you see &nbsp; ✋ <b>4</b> you can touch '
+                '&nbsp; 👂 <b>3</b> you hear &nbsp; 👃 <b>2</b> you smell &nbsp; '
+                '👅 <b>1</b> you taste</div>', unsafe_allow_html=True)
+
+    st.subheader("Study planner")
+    task = st.text_input("Big task", placeholder="Revise physics unit 3")
+    days = st.number_input("Days left", 1, 30, 5)
+    hours = st.number_input("Total hours needed", 1, 100, 8)
+    if task:
+        st.write(f"Do about **{hours / days:.1f} hours a day** on *{task}*, "
+                 "with a 5 minute break every 25 minutes.")
+
+with model_tab:
+    st.write(f"Model in use: **{bundle['name']}**")
+    if "custom_model" not in st.session_state:
+        st.warning("Trained on synthetic (made-up) data for demonstration. "
+                   "The accuracy below says nothing about real students.")
+    st.dataframe(pd.DataFrame(bundle["results"]).T)
+    st.write("Confusion matrix (test data)")
+    st.dataframe(bundle["matrix"])
+
+    st.subheader("Train on your own data")
+    st.write("CSV columns: " + ", ".join(list(FEATURES) + [TARGET]))
+    st.download_button("Download sample CSV",
+                       make_synthetic_data(150).to_csv(index=False),
+                       "sample_data.csv")
+    upload = st.file_uploader("Upload CSV", type="csv", key="train")
+    if upload and st.button("Train model"):
+        try:
+            st.session_state.custom_model = train(validate(pd.read_csv(upload)))
+            st.rerun()
+        except Exception as e:
+            st.error(str(e))
+
+st.markdown('<div class="foot">Student Stress Manager · a self-reflection project, '
+            'not medical advice</div>', unsafe_allow_html=True)
