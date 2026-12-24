@@ -146,8 +146,6 @@ st.markdown(
     '<p>Check in with yourself, spot what is weighing on you and get small, doable tips.</p>'
     '<div class="chips"><span>Private</span><span>Takes 1 minute</span>'
     '<span>Not a diagnosis</span></div></div>', unsafe_allow_html=True)
-st.sidebar.markdown("### 💬 Need support?")
-st.sidebar.info(HELP_TEXT)
 
 check, progress, relax, model_tab = st.tabs(
     ["📝 Check-in", "📈 Progress", "🌿 Relax", "🤖 Model"])
@@ -267,4 +265,5 @@ with model_tab:
             st.error(str(e))
 
 st.markdown('<div class="foot">Student Stress Manager · a self-reflection project, '
-            'not medical advice</div>', unsafe_allow_html=True)
+            'not medical advice<br>Need to talk to someone? Tele-MANAS 14416 '
+            '(free, 24x7)</div>', unsafe_allow_html=True)
