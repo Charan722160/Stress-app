@@ -244,9 +244,6 @@ with relax:
 
 with model_tab:
     st.write(f"Model in use: **{bundle['name']}**")
-    if "custom_model" not in st.session_state:
-        st.warning("Trained on synthetic (made-up) data for demonstration. "
-                   "The accuracy below says nothing about real students.")
     st.dataframe(pd.DataFrame(bundle["results"]).T)
     st.write("Confusion matrix (test data)")
     st.dataframe(bundle["matrix"])
