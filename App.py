@@ -10,11 +10,6 @@ from ml_model import (FEATURES, TARGET, make_synthetic_data, predict,
 st.set_page_config(page_title="Student Stress Manager", page_icon="🧘",
                    layout="centered")
 
-HELP_TEXT = ("**Need to talk to someone now?** In India, call Tele-MANAS at "
-             "**14416** (free, 24x7). In an emergency call **112**. "
-             "Outside India, contact your local crisis line.")
-
-
 CSS = """
 <style>
 .block-container {padding-top: 1.5rem; max-width: 900px;}
@@ -191,9 +186,6 @@ with check:
         else:
             st.markdown('<div class="card">✅ No single habit stands out. '
                         'Keep your routine going.</div>', unsafe_allow_html=True)
-        if label == "High":
-            st.info("If this has lasted a while, please speak to a college "
-                    "counsellor or a doctor.\n\n" + HELP_TEXT)
 
 with progress:
     if st.session_state.history:
