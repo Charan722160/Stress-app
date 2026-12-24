@@ -73,6 +73,21 @@ div[data-testid="stMetric"] {background: #f6f7fe; border-radius: 14px; padding: 
   border: 1px solid #e8eaf3;}
 .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button
   {border-radius: 12px; font-weight: 600;}
+/* Keep text dark and readable even when the phone is in dark mode */
+[data-testid="stWidgetLabel"] *, [data-testid="stMarkdownContainer"] p,
+[data-testid="stHeading"] *, [data-testid="stCaptionContainer"] *,
+[data-testid="stSidebar"] *, [data-testid="stAlert"] *,
+div[data-testid="stMetric"] *, [data-testid="stSlider"] label *
+  {color: #1e293b !important;}
+.hero, .hero *, .pill {color: #fff !important;}
+.card, .card * {color: #1e293b !important;}
+.card .tip small, .tip small {color: #6366f1 !important;}
+.card span.pill {color: #fff !important;}
+.gauge-in small {color: #64748b !important;}
+.stTabs [data-baseweb="tab"] {color: #334155 !important;}
+.stTabs [data-baseweb="tab"][aria-selected="true"], .stTabs [data-baseweb="tab"][aria-selected="true"] *
+  {color: #fff !important;}
+.foot {color: #64748b !important;}
 .foot {text-align: center; color: #94a3b8; font-size: .8rem; margin-top: 28px;}
 </style>
 """
